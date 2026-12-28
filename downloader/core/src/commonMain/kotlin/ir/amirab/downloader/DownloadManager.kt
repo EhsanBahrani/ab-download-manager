@@ -78,6 +78,13 @@ class DownloadManager(
     var downloadJobs = listOf<DownloadJob>()
         private set
 
+    val syncedDownloads by lazy {
+        ir.amirab.downloader.history.SyncedDownloadController(
+            manager = this,
+            directory = downloadDataFolder.resolve("sync"),
+        )
+    }
+
     private val dbAddSync = Mutex()
 
     suspend fun addDownload(

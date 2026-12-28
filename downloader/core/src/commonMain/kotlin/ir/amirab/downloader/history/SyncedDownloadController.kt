@@ -1,0 +1,136 @@
+package ir.amirab.downloader.history
+
+import ir.amirab.downloader.DownloadManager
+import ir.amirab.downloader.downloaditem.NewDownloadItemProps
+import ir.amirab.downloader.utils.OnDuplicateStrategy
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+
+class SyncedDownloadController(
+    private val manager: DownloadManager,
+    directory: File,
+) {
+    private val mutex = Mutex()
+    private val store = ImportedTaskStore(directory)
+
+    suspend fun importTasks(
+        text: String
+    ): List<TransferableDownload> =
+        withContext(Dispatchers.IO) {
+            val incoming = DownloadTransferCodec.decode(text)
+
+            mutex.withLock {
+                val current = store.load()
+
+                val merged = TransferTaskMerger.merge(
+                    current.tasks,
+                    incoming.tasks,
+                )
+
+                store.save(
+                    current.copy(tasks = merged)
+                )
+
+                merged
+            }
+        }
+
+    suspend fun getImportedTasks(): List<TransferableDownload> =
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                store.load().tasks
+            }
+        }
+
+    suspend fun downloadHere(
+        task: TransferableDownload,
+        destinationFolder: String,
+        destinationName: String = task.origin.name,
+        startImmediately: Boolean = true,
+        forceNewDownload: Boolean = false,
+        confirmedWithoutCredentials: Boolean = false,
+    ): Long {
+        manager.awaitBoot()
+
+        val id = withContext(Dispatchers.IO) {
+            mutex.withLock {
+                val state = store.load()
+
+                val existing = state.bindings
+                    .lastOrNull { it.matches(task) }
+
+                val existingItem = existing?.let {
+                    manager.dlListDb.getById(
+                        it.localDownloadId
+                    )
+                }
+
+                if (
+                    !forceNewDownload &&
+                    existing != null &&
+                    existingItem != null &&
+                    existingItem.dateAdded ==
+                        existing.localDateAdded
+                ) {
+                    existingItem.id
+                } else {
+                    val item = TransferredDownloadFactory.create(
+                        task = task,
+                        destinationFolder = destinationFolder,
+                        destinationName = destinationName,
+                        confirmedWithoutCredentials =
+                            confirmedWithoutCredentials,
+                    )
+
+                    val newId = manager.addDownload(
+                        NewDownloadItemProps(
+                            downloadItem = item,
+                            onDuplicateStrategy =
+                                OnDuplicateStrategy.AddNumbered,
+                        )
+                    )
+
+                    val created = requireNotNull(
+                        manager.dlListDb.getById(newId)
+                    )
+
+                    val binding = LocalTaskBinding(
+                        deviceId = task.origin.deviceId,
+                        originId = task.origin.localId,
+                        originDateAdded = task.origin.dateAdded,
+                        localDownloadId = newId,
+                        localDateAdded = created.dateAdded,
+                    )
+
+                    store.save(
+                        state.copy(
+                            bindings = state.bindings.filterNot {
+                                it.matches(task)
+                            } + binding
+                        )
+                    )
+
+                    newId
+                }
+            }
+        }
+
+        if (startImmediately) {
+            val item = manager.dlListDb.getById(id)
+
+            if (
+                item != null &&
+                item.status !=
+                    ir.amirab.downloader.downloaditem
+                        .DownloadStatus.Completed
+            ) {
+                manager.resume(id)
+            }
+        }
+
+        return id
+    }
+}

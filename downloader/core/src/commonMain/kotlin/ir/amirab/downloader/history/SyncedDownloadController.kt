@@ -15,7 +15,16 @@ class SyncedDownloadController(
     directory: File,
 ) {
     private val mutex = Mutex()
-    private val store = ImportedTaskStore(directory)
+    private val store by lazy {
+        ImportedTaskStore(directory).apply {
+            val storage = manager.dlListDb as?
+                ir.amirab.downloader.db.DownloadListFileStorage
+
+            storage?.let {
+                migrateFrom(it.syncStorageDirectory)
+            }
+        }
+    }
 
     suspend fun importTasks(
         text: String

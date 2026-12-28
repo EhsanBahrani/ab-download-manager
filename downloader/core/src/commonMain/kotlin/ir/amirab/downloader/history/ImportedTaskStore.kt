@@ -37,6 +37,45 @@ class ImportedTaskStore(
         ignoreUnknownKeys = true
     }
 
+    fun migrateFrom(legacyDirectory: File) {
+        val legacyFile =
+            legacyDirectory.resolve("imported-tasks.json")
+
+        if (!legacyFile.isFile) return
+
+        if (legacyFile.canonicalFile == file.canonicalFile) {
+            return
+        }
+
+        val marker =
+            directory.resolve("legacy-import-migrated")
+
+        if (marker.exists()) return
+
+        val legacy = ImportedTaskStore(legacyDirectory).load()
+        val current = load()
+
+        val merged = ImportedTaskState(
+            tasks = TransferTaskMerger.merge(
+                legacy.tasks,
+                current.tasks,
+            ),
+            bindings = (current.bindings + legacy.bindings)
+                .distinctBy {
+                    Triple(
+                        it.deviceId,
+                        it.originId,
+                        it.originDateAdded,
+                    )
+                },
+        )
+
+        save(merged)
+
+        // Preserve the original file as a recovery copy.
+        marker.writeText("1")
+    }
+
     fun load(): ImportedTaskState {
         if (!file.exists()) {
             return ImportedTaskState()

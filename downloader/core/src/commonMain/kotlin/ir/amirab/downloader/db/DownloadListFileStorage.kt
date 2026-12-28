@@ -56,6 +56,7 @@ class DownloadListFileStorage(
     suspend fun importHistoryJson(
         text: String
     ): HistorySnapshot {
+        ir.amirab.downloader.history.HistoryCodec.decode(text)
         historyService.recordAll(getAll())
         return historyService.importJson(text)
     }
@@ -98,11 +99,11 @@ class DownloadListFileStorage(
             addLock.withLock {
                 fileLocks.withLock(item.id) {
                     fileSaver.writeObject(getDownloadItemFile(item.id), item)
-                    recordHistory(item)
                     val lastId = getLastId()
                     if (lastId < item.id) {
                         setLastId(item.id)
                     }
+                    recordHistory(item)
                 }
             }
         }

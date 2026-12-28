@@ -96,6 +96,19 @@ object LanSyncClient {
                     )
 
                     output.write(clientChallenge)
+                    output.flush()
+
+                    LanPeerAuthentication.receive(
+                        input,
+                        incomingKey,
+                        "server",
+                    )
+
+                    LanPeerAuthentication.send(
+                        output,
+                        outgoingKey,
+                        "client",
+                    )
 
                     LanSyncProtocol.writePacket(
                         output,

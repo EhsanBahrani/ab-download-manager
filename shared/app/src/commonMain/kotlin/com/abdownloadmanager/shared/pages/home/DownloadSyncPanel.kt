@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun DownloadSyncPanel(
     service: DownloadSyncService,
+    discovery: LanDiscovery,
     defaultFolder: String,
     onImport: suspend () -> String?,
     onExport: suspend (String, String) -> Unit,
@@ -102,6 +103,7 @@ fun DownloadSyncPanel(
             SyncText("Download Sync")
 
             LanSyncControls(
+                    discovery = discovery,
                 service = service,
                 enabled = !busy,
                 onBusyChanged = { lanBusy = it },

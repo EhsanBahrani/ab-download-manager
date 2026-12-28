@@ -135,6 +135,18 @@ class LanSyncServer(
                         )
 
                     try {
+                        LanPeerAuthentication.send(
+                            output,
+                            outgoingKey,
+                            "server",
+                        )
+
+                        LanPeerAuthentication.receive(
+                            input,
+                            incomingKey,
+                            "client",
+                        )
+
                         val remoteBundle =
                             SyncCrypto.decryptBundle(
                                 LanSyncProtocol.readPacket(input),

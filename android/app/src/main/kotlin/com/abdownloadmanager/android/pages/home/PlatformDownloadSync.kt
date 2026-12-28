@@ -65,6 +65,7 @@ fun PlatformDownloadSync(component: HomeComponent) {
 
     DownloadSyncPanel(
         service = component.downloadSyncService,
+        discovery = remember { AndroidLanDiscovery(context) },
         defaultFolder = component.syncDefaultFolder,
         onChooseFolder = {
             val result = CompletableDeferred<String?>()

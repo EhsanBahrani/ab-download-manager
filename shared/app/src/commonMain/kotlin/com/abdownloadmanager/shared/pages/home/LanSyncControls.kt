@@ -16,10 +16,20 @@ import ir.amirab.downloader.history.TransferableDownload
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.net.InetAddress
+import java.io.Closeable
+import ir.amirab.downloader.history.LanPairingCode
+import ir.amirab.downloader.history.SyncCrypto
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.TimeoutCancellationException
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 
 @Composable
 internal fun LanSyncControls(
     service: DownloadSyncService,
+    discovery: LanDiscovery,
     enabled: Boolean,
     onBusyChanged: (Boolean) -> Unit,
     onImported: (List<TransferableDownload>) -> Unit,
@@ -41,6 +51,18 @@ internal fun LanSyncControls(
         mutableStateOf<LanSyncSession?>(null)
     }
 
+    var peers by remember {
+        mutableStateOf(emptyList<LanDiscoveredPeer>())
+    }
+
+    var selectedPeer by remember {
+        mutableStateOf<LanDiscoveredPeer?>(null)
+    }
+
+    var advertisement by remember {
+        mutableStateOf<Closeable?>(null)
+    }
+
     var incomingCode by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
 
@@ -60,6 +82,8 @@ internal fun LanSyncControls(
             try {
                 message = ""
                 block()
+            } catch (e: TimeoutCancellationException) {
+                message = "LAN operation timed out. Try manual pairing."
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -68,6 +92,13 @@ internal fun LanSyncControls(
             } finally {
                 session?.close()
                 session = null
+
+                val registration = advertisement
+                advertisement = null
+
+                withContext(NonCancellable + Dispatchers.IO) {
+                    runCatching { registration?.close() }
+                }
                 incomingCode = ""
                 busy = false
                 onBusyChanged(false)
@@ -95,7 +126,9 @@ internal fun LanSyncControls(
 
     Column(
         verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth()
+            .heightIn(max = 300.dp)
+            .verticalScroll(rememberScrollState()),
     ) {
         if (!consent) {
             LanText(
@@ -146,6 +179,24 @@ internal fun LanSyncControls(
                             session = host
                             message = "Waiting for another device..."
 
+                            try {
+                                val pairing =
+                                    LanPairingCode.decode(host.pairingCode)
+
+                                advertisement = discovery.advertise(
+                                    pairing.address,
+                                    pairing.port,
+                                )
+
+                                message = "Discoverable on local network"
+                            } catch (e: TimeoutCancellationException) {
+                                message = "Use manual pairing"
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                message = "Discovery unavailable. Use manual pairing."
+                            }
+
                             val imported = service.receiveLan(host)
 
                             onImported(imported)
@@ -170,11 +221,60 @@ internal fun LanSyncControls(
                 )
             }
 
-            LanText("Connect using pairing code:")
+            ActionButton(
+                text = "Find devices",
+                enabled = enabled && !busy,
+                onClick = {
+                    execute {
+                        selectedPeer = null
+                        peers = discovery.discover()
+
+                        message = if (peers.isEmpty()) {
+                            "No devices found. Manual pairing is available."
+                        } else {
+                            "${peers.size} device(s) found"
+                        }
+                    }
+                },
+            )
+
+            for (peer in peers) {
+                ActionButton(
+                    text = if (selectedPeer == peer) {
+                        "Selected: ${peer.name}"
+                    } else {
+                        "${peer.name} - ${peer.address.hostAddress}"
+                    },
+                    enabled = enabled && !busy,
+                    onClick = {
+                        selectedPeer = peer
+                        incomingCode = ""
+                    },
+                )
+            }
+
+            if (selectedPeer != null) {
+                ActionButton(
+                    text = "Use manual pairing instead",
+                    enabled = enabled && !busy,
+                    onClick = {
+                        selectedPeer = null
+                        incomingCode = ""
+                    },
+                )
+            }
+
+            LanText(
+                if (selectedPeer == null) {
+                    "Connect using pairing code:"
+                } else {
+                    "Enter the private pairing key or full code:"
+                }
+            )
 
             BasicTextField(
                 value = incomingCode,
-                onValueChange = { incomingCode = it },
+                onValueChange = { incomingCode = it.take(128) },
                 enabled = enabled && !busy,
                 singleLine = true,
                 textStyle = TextStyle(
@@ -188,9 +288,33 @@ internal fun LanSyncControls(
                 enabled = enabled && !busy &&
                     incomingCode.isNotBlank(),
                 onClick = {
-                    val code = incomingCode
+                    val entered = incomingCode.trim()
+                    val peer = selectedPeer
 
                     execute {
+                        val code = if (peer == null) {
+                            entered
+                        } else if (entered.startsWith("ABDM1:")) {
+                            val pairing = LanPairingCode.decode(entered)
+
+                            require(pairing.address == peer.address)
+                            require(pairing.port == peer.port)
+
+                            entered
+                        } else {
+                            val key = SyncCrypto.decodeKey(entered)
+
+                            try {
+                                LanPairingCode.create(
+                                    peer.address,
+                                    peer.port,
+                                    key,
+                                ).encode()
+                            } finally {
+                                key.fill(0)
+                            }
+                        }
+
                         val imported = service.connectLan(code)
 
                         onImported(imported)

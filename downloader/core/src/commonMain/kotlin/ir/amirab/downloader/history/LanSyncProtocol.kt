@@ -8,7 +8,7 @@ import javax.crypto.spec.SecretKeySpec
 
 internal object LanSyncProtocol {
 
-    const val VERSION = 1
+    const val VERSION = 2
     const val CHALLENGE_BYTES = 32
     const val TIMEOUT_MS = 15_000
 
@@ -40,7 +40,7 @@ internal object LanSyncProtocol {
             SecretKeySpec(pairingKey, "HmacSHA256")
         )
 
-        mac.update("ABDM-LAN-v1".encodeToByteArray())
+        mac.update("ABDM-LAN-v2".encodeToByteArray())
         mac.update(serverChallenge)
         mac.update(clientChallenge)
         mac.update(direction.encodeToByteArray())

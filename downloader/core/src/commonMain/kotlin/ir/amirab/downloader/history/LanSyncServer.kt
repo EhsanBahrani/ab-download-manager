@@ -51,7 +51,7 @@ class LanSyncServer(
                     1,
                 )
 
-                soTimeout = 30_000
+                soTimeout = 120_000
             } catch (e: Exception) {
                 close()
                 key.fill(0)

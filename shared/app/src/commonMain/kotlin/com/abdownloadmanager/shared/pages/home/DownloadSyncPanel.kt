@@ -44,13 +44,14 @@ fun DownloadSyncPanel(
     var name by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var lanBusy by remember { mutableStateOf(false) }
     var historyMode by remember { mutableStateOf(false) }
     var confirmExport by remember { mutableStateOf(false) }
     var confirmDownload by remember { mutableStateOf(false) }
     var duplicateCount by remember { mutableStateOf(0) }
 
     fun execute(block: suspend () -> Unit) {
-        if (busy) return
+        if (busy || lanBusy) return
 
         busy = true
 
@@ -82,7 +83,7 @@ fun DownloadSyncPanel(
     ResponsiveDialog(
         state = dialog,
         onDismiss = {
-            if (!busy) dialog.hide()
+            if (!busy && !lanBusy) dialog.hide()
         },
     ) {
         Column(
@@ -94,13 +95,25 @@ fun DownloadSyncPanel(
         ) {
             SyncText("Download Sync")
 
+            LanSyncControls(
+                service = service,
+                enabled = !busy,
+                onBusyChanged = { lanBusy = it },
+                onImported = {
+                    tasks = it
+                    historyMode = false
+                    selected = null
+                    confirmDownload = false
+                },
+            )
+
             Row(
                 horizontalArrangement =
                     Arrangement.spacedBy(6.dp)
             ) {
                 ActionButton(
                     text = "Tasks",
-                    enabled = !busy,
+                    enabled = !busy && !lanBusy,
                     onClick = {
                         historyMode = false
                         selected = null
@@ -112,7 +125,7 @@ fun DownloadSyncPanel(
 
                 ActionButton(
                     text = "History",
-                    enabled = !busy,
+                    enabled = !busy && !lanBusy,
                     onClick = {
                         historyMode = true
                         selected = null
@@ -128,7 +141,7 @@ fun DownloadSyncPanel(
 
                 ActionButton(
                     text = "Close",
-                    enabled = !busy,
+                    enabled = !busy && !lanBusy,
                     onClick = { dialog.hide() },
                 )
             }
@@ -139,7 +152,7 @@ fun DownloadSyncPanel(
             ) {
                 ActionButton(
                     text = "Import",
-                    enabled = !busy,
+                    enabled = !busy && !lanBusy,
                     onClick = {
                         execute {
                             val text = onImport()
@@ -162,7 +175,7 @@ fun DownloadSyncPanel(
 
                 ActionButton(
                     text = "Export",
-                    enabled = !busy,
+                    enabled = !busy && !lanBusy,
                     onClick = {
                         if (historyMode) {
                             execute {
@@ -186,7 +199,7 @@ fun DownloadSyncPanel(
 
                 ActionButton(
                     text = "Confirm export",
-                    enabled = !busy,
+                    enabled = !busy && !lanBusy,
                     onClick = {
                         confirmExport = false
 
@@ -235,7 +248,7 @@ fun DownloadSyncPanel(
 
                             ActionButton(
                                 text = "Select",
-                                enabled = !busy,
+                                enabled = !busy && !lanBusy,
                                 onClick = {
                                     confirmDownload = false
                                     selected = task
@@ -262,7 +275,7 @@ fun DownloadSyncPanel(
                             folder = it
                             confirmDownload = false
                         },
-                        enabled = !busy,
+                        enabled = !busy && !lanBusy,
                         textStyle = TextStyle(
                             color = myColors.onBackground
                         ),
@@ -277,7 +290,7 @@ fun DownloadSyncPanel(
                             name = it
                             confirmDownload = false
                         },
-                        enabled = !busy,
+                        enabled = !busy && !lanBusy,
                         textStyle = TextStyle(
                             color = myColors.onBackground
                         ),
@@ -298,7 +311,7 @@ fun DownloadSyncPanel(
                     if (!confirmDownload) {
                         ActionButton(
                             text = "Prepare download",
-                            enabled = !busy &&
+                            enabled = !busy && !lanBusy &&
                                 folder.isNotBlank() &&
                                 name.isNotBlank() &&
                                 !task.requiresCredentials,
@@ -314,7 +327,7 @@ fun DownloadSyncPanel(
 
                         ActionButton(
                             text = "Add only",
-                            enabled = !busy,
+                            enabled = !busy && !lanBusy,
                             onClick = {
                                 confirmDownload = false
 
@@ -333,7 +346,7 @@ fun DownloadSyncPanel(
 
                         ActionButton(
                             text = "Download here",
-                            enabled = !busy,
+                            enabled = !busy && !lanBusy,
                             onClick = {
                                 confirmDownload = false
 
@@ -352,7 +365,7 @@ fun DownloadSyncPanel(
 
                         ActionButton(
                             text = "Download as new copy",
-                            enabled = !busy,
+                            enabled = !busy && !lanBusy,
                             onClick = {
                                 confirmDownload = false
 

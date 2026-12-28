@@ -5,6 +5,8 @@ import java.io.DataOutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -30,8 +32,20 @@ object LanSyncClient {
 
         val key = pairingKey.copyOf()
 
+        val timer =
+            Executors.newSingleThreadScheduledExecutor { action ->
+                Thread(action, "ABDM-Sync-Client-Timeout").apply {
+                    isDaemon = true
+                }
+            }
+
         try {
             Socket().use { socket ->
+                timer.schedule(
+                    { runCatching { socket.close() } },
+                    120,
+                    TimeUnit.SECONDS,
+                )
 
                 socket.connect(
                     InetSocketAddress(address, port),
@@ -101,6 +115,7 @@ object LanSyncClient {
                 }
             }
         } finally {
+            timer.shutdownNow()
             key.fill(0)
         }
     }

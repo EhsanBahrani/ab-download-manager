@@ -7,6 +7,13 @@ import ir.amirab.downloader.history.TransferableDownload
 import ir.amirab.downloader.history.SyncedDownloadController
 import ir.amirab.downloader.history.DuplicateMatch
 import ir.amirab.downloader.history.HistorySnapshot
+import ir.amirab.downloader.history.SyncBundle
+import ir.amirab.downloader.history.SyncBundleCodec
+import ir.amirab.downloader.history.LanSyncSession
+import ir.amirab.downloader.history.LanPairingCode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.InetAddress
 
 class DownloadSyncService(
     private val system: DownloadSystem,
@@ -18,11 +25,58 @@ class DownloadSyncService(
         get() = manager.dlListDb as? DownloadListFileStorage
             ?: error("Sync storage is unavailable")
 
-    private val controller by lazy {
-        SyncedDownloadController(
-            manager = manager,
-            directory = storage.syncStorageDirectory,
+    private val controller get() = manager.syncedDownloads
+
+    suspend fun localNetworkAddresses(): List<InetAddress> =
+        withContext(Dispatchers.IO) {
+            LanPairingCode.localAddresses()
+        }
+
+    suspend fun createSyncBundle(): SyncBundle =
+        withContext(Dispatchers.IO) {
+            SyncBundleCodec.create(
+                historyJson = exportHistory(),
+                tasksJson = exportTasks(),
+            )
+        }
+
+    suspend fun importSyncBundle(
+        bundle: SyncBundle,
+    ): List<TransferableDownload> {
+        val validated = withContext(Dispatchers.IO) {
+            SyncBundleCodec.create(
+                bundle.historyJson,
+                bundle.tasksJson,
+            )
+        }
+
+        importHistory(validated.historyJson)
+
+        return importTasks(validated.tasksJson)
+    }
+
+    suspend fun hostLan(
+        address: InetAddress,
+    ): LanSyncSession =
+        LanSyncSession.host(address)
+
+    suspend fun receiveLan(
+        session: LanSyncSession,
+    ): List<TransferableDownload> {
+        val remote = session.exchange(createSyncBundle())
+
+        return importSyncBundle(remote)
+    }
+
+    suspend fun connectLan(
+        pairingCode: String,
+    ): List<TransferableDownload> {
+        val remote = LanSyncSession.connect(
+            pairingCode,
+            createSyncBundle(),
         )
+
+        return importSyncBundle(remote)
     }
 
     suspend fun exportTasks(): String {

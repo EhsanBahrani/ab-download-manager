@@ -50,7 +50,7 @@ object SyncBundleCodec {
         )
     }
 
-    private fun validate(bundle: SyncBundle): SyncBundle {
+    fun validate(bundle: SyncBundle): SyncBundle {
         require(bundle.protocolVersion == 1) {
             "Unsupported sync protocol"
         }

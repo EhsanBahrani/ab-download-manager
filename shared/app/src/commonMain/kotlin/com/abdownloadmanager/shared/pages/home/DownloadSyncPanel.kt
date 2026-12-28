@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun DownloadSyncPanel(
     service: DownloadSyncService,
+    defaultFolder: String,
     onImport: suspend () -> String?,
     onExport: suspend (String, String) -> Unit,
     onChooseFolder: suspend (String) -> String?,
@@ -41,13 +42,14 @@ fun DownloadSyncPanel(
         mutableStateOf<TransferableDownload?>(null)
     }
 
-    var folder by remember { mutableStateOf("") }
+    var folder by remember { mutableStateOf(defaultFolder) }
     var name by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var lanBusy by remember { mutableStateOf(false) }
     var historyMode by remember { mutableStateOf(false) }
     var confirmExport by remember { mutableStateOf(false) }
+    var unifiedExport by remember { mutableStateOf(false) }
     var confirmDownload by remember { mutableStateOf(false) }
     var duplicateCount by remember { mutableStateOf(0) }
 
@@ -74,6 +76,9 @@ fun DownloadSyncPanel(
     ActionButton(
         text = "Sync",
         onClick = {
+            folder = defaultFolder
+            confirmDownload = false
+            confirmExport = false
             dialog.show()
             execute {
                 tasks = service.getImportedTasks()
@@ -186,8 +191,41 @@ fun DownloadSyncPanel(
                                 )
                             }
                         } else {
+                            unifiedExport = false
                             confirmExport = true
                         }
+                    },
+                )
+            }
+
+            Row(
+                horizontalArrangement =
+                    Arrangement.spacedBy(6.dp)
+            ) {
+                ActionButton(
+                    text = "Import all",
+                    enabled = !busy && !lanBusy,
+                    onClick = {
+                        execute {
+                            val text = onImport()
+
+                            if (text != null) {
+                                tasks = service.importUnified(text)
+                                historyMode = false
+                                selected = null
+                                confirmDownload = false
+                                message = "Sync bundle imported"
+                            }
+                        }
+                    },
+                )
+
+                ActionButton(
+                    text = "Export all",
+                    enabled = !busy && !lanBusy,
+                    onClick = {
+                        unifiedExport = true
+                        confirmExport = true
                     },
                 )
             }
@@ -205,10 +243,17 @@ fun DownloadSyncPanel(
                         confirmExport = false
 
                         execute {
-                            onExport(
-                                "abdm-tasks.json",
-                                service.exportTasks(),
-                            )
+                            if (unifiedExport) {
+                                onExport(
+                                    "abdm-sync.json",
+                                    service.exportUnified(),
+                                )
+                            } else {
+                                onExport(
+                                    "abdm-tasks.json",
+                                    service.exportTasks(),
+                                )
+                            }
                         }
                     },
                 )
@@ -269,6 +314,15 @@ fun DownloadSyncPanel(
 
                 selected?.let { task ->
                     SyncText("Destination folder")
+
+                    ActionButton(
+                        text = "Use default folder",
+                        enabled = !busy && !lanBusy,
+                        onClick = {
+                            folder = defaultFolder
+                            confirmDownload = false
+                        },
+                    )
 
                     BasicTextField(
                         value = folder,

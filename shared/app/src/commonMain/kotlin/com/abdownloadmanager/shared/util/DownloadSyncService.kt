@@ -44,10 +44,7 @@ class DownloadSyncService(
         bundle: SyncBundle,
     ): List<TransferableDownload> {
         val validated = withContext(Dispatchers.IO) {
-            SyncBundleCodec.create(
-                bundle.historyJson,
-                bundle.tasksJson,
-            )
+            SyncBundleCodec.validate(bundle)
         }
 
         importHistory(validated.historyJson)
@@ -77,6 +74,21 @@ class DownloadSyncService(
         )
 
         return importSyncBundle(remote)
+    }
+
+    suspend fun exportUnified(): String =
+        withContext(Dispatchers.IO) {
+            SyncBundleCodec.encode(createSyncBundle())
+        }
+
+    suspend fun importUnified(
+        text: String,
+    ): List<TransferableDownload> {
+        val bundle = withContext(Dispatchers.IO) {
+            SyncBundleCodec.decode(text)
+        }
+
+        return importSyncBundle(bundle)
     }
 
     suspend fun exportTasks(): String {

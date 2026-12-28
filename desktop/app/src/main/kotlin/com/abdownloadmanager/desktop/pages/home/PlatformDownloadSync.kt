@@ -4,7 +4,7 @@ import androidx.compose.runtime.*
 import com.abdownloadmanager.desktop.ui.util.rememberMyDirectoryPickerLauncher
 import kotlinx.coroutines.CompletableDeferred
 import com.abdownloadmanager.shared.pages.home.DownloadSyncPanel
-import ir.amirab.downloader.history.HistoryCodec
+import ir.amirab.downloader.history.SyncBundleCodec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.awt.FileDialog
@@ -42,6 +42,7 @@ fun PlatformDownloadSync(component: HomeComponent) {
 
     val folderPicker = rememberMyDirectoryPickerLauncher(
         title = "Download location",
+        initialDirectory = component.syncDefaultFolder,
         attachToWindow = true,
     ) { directory ->
         pendingFolder?.complete(directory)
@@ -56,6 +57,7 @@ fun PlatformDownloadSync(component: HomeComponent) {
 
     DownloadSyncPanel(
         service = component.downloadSyncService,
+        defaultFolder = component.syncDefaultFolder,
         onChooseFolder = {
             val result = CompletableDeferred<String?>()
             pendingFolder = result
@@ -77,7 +79,7 @@ fun PlatformDownloadSync(component: HomeComponent) {
             } else {
                 withContext(Dispatchers.IO) {
                     require(
-                        file.length() <= HistoryCodec.MAX_BYTES
+                        file.length() <= SyncBundleCodec.MAX_BYTES
                     )
 
                     file.readText(Charsets.UTF_8)

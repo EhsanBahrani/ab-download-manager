@@ -77,6 +77,16 @@ abstract class BaseHomeComponent(
     val downloadSyncService
         get() = downloadSystem.downloadSyncService
 
+    private val syncAppRepository:
+        com.abdownloadmanager.shared.repository.BaseAppRepository
+        by lazy {
+            org.koin.core.context.GlobalContext.get()
+                .get<com.abdownloadmanager.shared.repository.BaseAppRepository>()
+        }
+
+    val syncDefaultFolder: String
+        get() = syncAppRepository.saveLocation.value
+
     val filterState = FilterState()
     val failedDownloads = downloadSystem.downloadErrorsFlow
 

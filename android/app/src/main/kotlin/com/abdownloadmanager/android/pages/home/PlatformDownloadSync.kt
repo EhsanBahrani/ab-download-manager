@@ -10,7 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import com.abdownloadmanager.shared.pages.home.DownloadSyncPanel
-import ir.amirab.downloader.history.HistoryCodec
+import ir.amirab.downloader.history.SyncBundleCodec
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -49,7 +49,7 @@ fun PlatformDownloadSync(component: HomeComponent) {
 
     val folderPicker = rememberAndroidDirectoryPickerLauncher(
         title = Res.string.download_location.asStringSource(),
-        initialDirectory = null,
+        initialDirectory = component.syncDefaultFolder,
     ) { directory ->
         pendingFolder?.complete(directory)
         pendingFolder = null
@@ -65,6 +65,7 @@ fun PlatformDownloadSync(component: HomeComponent) {
 
     DownloadSyncPanel(
         service = component.downloadSyncService,
+        defaultFolder = component.syncDefaultFolder,
         onChooseFolder = {
             val result = CompletableDeferred<String?>()
             pendingFolder = result
@@ -104,7 +105,7 @@ fun PlatformDownloadSync(component: HomeComponent) {
 
                             require(
                                 output.size() + count <=
-                                    HistoryCodec.MAX_BYTES
+                                    SyncBundleCodec.MAX_BYTES
                             )
 
                             output.write(buffer, 0, count)

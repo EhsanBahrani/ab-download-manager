@@ -103,3 +103,43 @@ jobs:
             --no-build-cache \
             --console=plain \
             --stacktrace
+
+      - name: Verify history test results
+        if: success()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          directory = Path(
+              "downloader/core/build/test-results/desktopTest"
+          )
+
+          files = sorted(directory.glob("TEST-*.xml"))
+          totals = dict(tests=0, failures=0, errors=0, skipped=0)
+          history_tests = 0
+
+          for file in files:
+              root = ET.parse(file).getroot()
+
+              for key in totals:
+                  totals[key] += int(root.get(key, 0))
+
+              for case in root.iter("testcase"):
+                  name = case.get("classname", "")
+
+                  if name.startswith("ir.amirab.downloader.history."):
+                      if case.find("skipped") is None:
+                          history_tests += 1
+                      print(name + "." + case.get("name", ""))
+
+          print("Test totals:", totals)
+          print("History tests executed:", history_tests)
+
+          assert files, "No test result files found"
+          assert history_tests >= 32, "Expected at least 32 history tests"
+          assert totals["failures"] == 0
+          assert totals["errors"] == 0
+
+          PY

@@ -2,6 +2,7 @@ package ir.amirab.downloader.history
 
 import ir.amirab.downloader.DownloadManager
 import ir.amirab.downloader.NewDownloadItemProps
+import ir.amirab.downloader.downloaditem.EmptyContext
 import ir.amirab.downloader.utils.OnDuplicateStrategy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -88,6 +89,8 @@ class SyncedDownloadController(
                     val newId = manager.addDownload(
                         NewDownloadItemProps(
                             downloadItem = item,
+                            extraConfig = null,
+                            context = EmptyContext,
                             onDuplicateStrategy =
                                 OnDuplicateStrategy.AddNumbered,
                         )

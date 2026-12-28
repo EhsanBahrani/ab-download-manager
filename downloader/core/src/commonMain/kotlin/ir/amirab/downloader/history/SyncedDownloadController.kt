@@ -1,7 +1,7 @@
 package ir.amirab.downloader.history
 
 import ir.amirab.downloader.DownloadManager
-import ir.amirab.downloader.downloaditem.NewDownloadItemProps
+import ir.amirab.downloader.NewDownloadItemProps
 import ir.amirab.downloader.utils.OnDuplicateStrategy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex

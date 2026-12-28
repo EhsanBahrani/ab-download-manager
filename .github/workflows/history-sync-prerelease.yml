@@ -11,7 +11,7 @@ on:
       release_tag:
         description: Experimental release tag
         required: true
-        default: v1.12.0-sync.1
+        default: v1.12.0-sync.2
         type: string
 
 permissions:
@@ -22,6 +22,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  GH_REPO: ${{ github.repository }}
   RELEASE_TAG: ${{ inputs.release_tag || format('v1.12.0-sync.{0}', github.run_number) }}
 
 jobs:
@@ -194,6 +195,7 @@ jobs:
           ABDM_KEYSTORE_KEY_ALIAS: ${{ secrets.ABDM_KEYSTORE_KEY_ALIAS }}
           ABDM_KEYSTORE_KEY_PASSWORD: ${{ secrets.ABDM_KEYSTORE_KEY_PASSWORD }}
         run: |
+          export ABDM_KEYSTORE_FILE="base64:${ABDM_KEYSTORE_FILE}"
           chmod +x gradlew
           ./gradlew createReleaseFolderForCi \
             --no-daemon --no-build-cache --console=plain --stacktrace

@@ -36,6 +36,15 @@ class DownloadListFileStorage(
         }
     }
 
+    suspend fun exportDownloadTasksJson(): String {
+        val snapshot = historyService.createTransferSnapshot(
+            getAll()
+        )
+
+        return ir.amirab.downloader.history
+            .DownloadTransferCodec.encode(snapshot)
+    }
+
     suspend fun exportHistoryJson(): String {
         historyService.recordAll(getAll())
         return historyService.exportJson()

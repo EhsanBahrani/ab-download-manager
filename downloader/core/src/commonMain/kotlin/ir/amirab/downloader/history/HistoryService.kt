@@ -45,6 +45,24 @@ class HistoryService(
         }
     }
 
+    suspend fun createTransferSnapshot(
+        items: List<IDownloadItem>,
+    ): DownloadTransferSnapshot =
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                DownloadTransferSnapshot(
+                    tasks = items.map { item ->
+                        DownloadTransferMapper.fromDownload(
+                            item = item,
+                            deviceId = deviceId,
+                            deviceName = deviceName,
+                            updatedAt = System.currentTimeMillis(),
+                        )
+                    }
+                )
+            }
+        }
+
     suspend fun record(item: IDownloadItem) {
         recordAll(listOf(item))
     }

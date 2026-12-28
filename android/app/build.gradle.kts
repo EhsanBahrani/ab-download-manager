@@ -31,6 +31,7 @@ android {
         minSdk = 26
         targetSdk = compileSdk
         applicationId = getApplicationPackageName()
+        resValue("string", "app_short_name", "AB DM Sync")
         versionCode = getAppVersion().convertToVersionCode()
         versionName = getAppVersionString()
     }

@@ -22,23 +22,23 @@ fun Version.convertToVersionCode(): Int {
 }
 
 fun Project.getAppName(): String {
-    return rootProject.name
+    return "ABDownloadManagerSync"
 }
 
 fun Project.getPrettifiedAppName(): String {
-    return "AB Download Manager"
+    return "AB Download Manager Sync"
 }
 
 fun Project.getAppDataDirName(): String {
-    return ".abdm"
+    return ".abdm-sync"
 }
 
 fun Project.getApplicationPackageName(): String {
-    return "com.abdownloadmanager"
+    return "com.abdownloadmanager.sync"
 }
 
 fun Project.getAppDeeplinkSchema(): String {
-    return "abdm"
+    return "abdm-sync"
 }
 
 fun Project.getAppVersionStringForPackaging(targetFormat: TargetFormat? = null): String {

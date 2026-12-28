@@ -181,7 +181,7 @@ nucleus {
                 }
             }
             windows {
-                upgradeUuid = providers.gradleProperty("INSTALLER.WINDOWS.UPGRADE_UUID").orNull
+                upgradeUuid = "6a95b758-5fb7-4af3-a169-8dfcb315a992"
                 iconFile = project.file("icons/icon.ico")
                 console = false
                 dirChooser = true

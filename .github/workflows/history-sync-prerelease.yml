@@ -1,0 +1,203 @@
+name: History Sync Pre-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Experimental release tag
+        required: true
+        default: v1.12.0-sync.1
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: history-sync-prerelease
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Validate release request
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_NAME" = "feature/download-history-sync"
+          [[ "$RELEASE_TAG" =~ ^v1\.12\.0-sync\.[0-9]+$ ]]
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release already exists"
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          token: ${{ github.token }}
+
+      - name: Configure Android SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME" -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" "platforms;android-37.1"
+
+      - name: Run unit tests
+        shell: bash
+        run: |
+          chmod +x gradlew
+          ./gradlew :downloader:core:desktopTest \
+            --no-daemon --no-build-cache --console=plain --stacktrace
+
+      - name: Verify test results
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+
+          files = glob.glob(
+              "downloader/core/build/test-results/desktopTest/TEST-*.xml"
+          )
+          assert files, "No test results"
+
+          count = 0
+          for file in files:
+              root = ET.parse(file).getroot()
+              assert int(root.attrib.get("failures", 0)) == 0
+              assert int(root.attrib.get("errors", 0)) == 0
+              for test in root.iter("testcase"):
+                  if test.attrib.get("classname", "").startswith(
+                      "ir.amirab.downloader.history."
+                  ) and test.find("skipped") is None:
+                      count += 1
+
+          assert count >= 75, count
+          print("History tests executed:", count)
+          PY
+
+      - name: Create draft pre-release
+        shell: bash
+        run: |
+          gh release create "$RELEASE_TAG" \
+            --target "$GITHUB_SHA" \
+            --title "AB Download Manager Sync $RELEASE_TAG" \
+            --notes "Experimental LAN and offline download-list synchronization. Independent Android signing. Partial-file transfer is not supported." \
+            --draft \
+            --prerelease \
+            --latest=false
+
+  packages:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - ubuntu-24.04-arm
+          - windows-2022
+          - windows-11-arm
+          - macos-15-intel
+          - macos-15
+
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+      SKIP_ANDROID_BUILD: ${{ matrix.os != 'ubuntu-latest' }}
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Configure build version
+        shell: bash
+        run: |
+          git tag -f "$RELEASE_TAG" "$GITHUB_SHA"
+          git checkout --detach "$RELEASE_TAG"
+
+      - name: Set up JBR
+        uses: actions/setup-java@v5
+        with:
+          distribution: jetbrains
+          java-version: '25'
+          token: ${{ github.token }}
+
+      - name: Configure Android SDK
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "$ANDROID_HOME" -type f -name sdkmanager | head -n 1)"
+          test -n "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          set -o pipefail
+          "$SDKMANAGER" "platforms;android-37.1" "build-tools;36.1.0"
+
+      - name: Install macOS packaging tools
+        if: startsWith(matrix.os, 'macos-')
+        run: brew install create-dmg
+
+      - name: Build signed Android and desktop packages
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        env:
+          ABDM_KEYSTORE_FILE: ${{ secrets.ABDM_KEYSTORE_FILE }}
+          ABDM_KEYSTORE_FILE_PASSWORD: ${{ secrets.ABDM_KEYSTORE_FILE_PASSWORD }}
+          ABDM_KEYSTORE_KEY_ALIAS: ${{ secrets.ABDM_KEYSTORE_KEY_ALIAS }}
+          ABDM_KEYSTORE_KEY_PASSWORD: ${{ secrets.ABDM_KEYSTORE_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew createReleaseFolderForCi \
+            --no-daemon --no-build-cache --console=plain --stacktrace
+
+      - name: Build desktop packages
+        if: matrix.os != 'ubuntu-latest'
+        shell: bash
+        run: |
+          chmod +x gradlew
+          ./gradlew createReleaseFolderForCi \
+            --no-daemon --no-build-cache --console=plain --stacktrace
+
+      - name: Upload directly to draft release
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d build/ci-release/binaries
+          shopt -s nullglob
+          files=(build/ci-release/binaries/*)
+          test "${#files[@]}" -gt 0
+          gh release upload "$RELEASE_TAG" "${files[@]}"
+
+  publish:
+    needs: packages
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+    steps:
+      - name: Publish completed pre-release
+        shell: bash
+        run: |
+          gh release edit "$RELEASE_TAG" \
+            --draft=false \
+            --prerelease \
+            --latest=false
+
+          gh release view "$RELEASE_TAG"

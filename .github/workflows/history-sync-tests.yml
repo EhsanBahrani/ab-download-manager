@@ -138,7 +138,7 @@ jobs:
           print("History tests executed:", history_tests)
 
           assert files, "No test result files found"
-          assert history_tests >= 32, "Expected at least 32 history tests"
+          assert history_tests >= 47, "Expected at least 47 history tests"
           assert totals["failures"] == 0
           assert totals["errors"] == 0
 

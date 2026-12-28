@@ -62,8 +62,39 @@ fun PlatformDownloadSync(component: HomeComponent) {
         }
     }
 
+    var pendingFolder by remember {
+        mutableStateOf<CompletableDeferred<String?>?>(null)
+    }
+
+    val folderPicker = rememberAndroidDirectoryPickerLauncher(
+        title = Res.string.download_location.asStringSource(),
+        initialDirectory = null,
+    ) { directory ->
+        pendingFolder?.complete(directory)
+        pendingFolder = null
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            pendingFolder?.cancel()
+        }
+    }
+
     DownloadSyncPanel(
         service = component.downloadSyncService,
+        onChooseFolder = {
+            val result = CompletableDeferred<String?>()
+            pendingFolder = result
+
+            try {
+                folderPicker.launch()
+                result.await()
+            } finally {
+                if (pendingFolder === result) {
+                    pendingFolder = null
+                }
+            }
+        },
         onChooseFolder = {
             val result = CompletableDeferred<String?>()
             pendingFolder = result

@@ -1,6 +1,11 @@
 name: History Sync Pre-release
 
 on:
+  push:
+    branches:
+      - feature/download-history-sync
+    paths:
+      - '.github/workflows/history-sync-prerelease.yml'
   workflow_dispatch:
     inputs:
       release_tag:
@@ -16,13 +21,15 @@ concurrency:
   group: history-sync-prerelease
   cancel-in-progress: false
 
+env:
+  RELEASE_TAG: ${{ inputs.release_tag || format('v1.12.0-sync.{0}', github.run_number) }}
+
 jobs:
   prepare:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: ${{ inputs.release_tag }}
     steps:
       - uses: actions/checkout@v5
 
@@ -117,13 +124,17 @@ jobs:
 
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: ${{ inputs.release_tag }}
-      SKIP_ANDROID_BUILD: ${{ matrix.os != 'ubuntu-latest' }}
+
 
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+
+      - name: Skip Android on other runners
+        if: matrix.os != 'ubuntu-latest'
+        shell: bash
+        run: echo "SKIP_ANDROID_BUILD=true" >> "$GITHUB_ENV"
 
       - name: Configure build version
         shell: bash
@@ -154,6 +165,26 @@ jobs:
         if: startsWith(matrix.os, 'macos-')
         run: brew install create-dmg
 
+      - name: Verify Android signing key
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        env:
+          ABDM_KEYSTORE_FILE: ${{ secrets.ABDM_KEYSTORE_FILE }}
+          ABDM_KEYSTORE_FILE_PASSWORD: ${{ secrets.ABDM_KEYSTORE_FILE_PASSWORD }}
+          ABDM_KEYSTORE_KEY_ALIAS: ${{ secrets.ABDM_KEYSTORE_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          KEYFILE="$(mktemp)"
+          trap 'rm -f "$KEYFILE"' EXIT
+
+          printf '%s' "$ABDM_KEYSTORE_FILE" | base64 --decode > "$KEYFILE"
+
+          keytool -list \
+            -keystore "$KEYFILE" \
+            -storetype PKCS12 \
+            -storepass:env ABDM_KEYSTORE_FILE_PASSWORD \
+            -alias "$ABDM_KEYSTORE_KEY_ALIAS"
+
       - name: Build signed Android and desktop packages
         if: matrix.os == 'ubuntu-latest'
         shell: bash
@@ -171,7 +202,9 @@ jobs:
         if: matrix.os != 'ubuntu-latest'
         shell: bash
         run: |
-          chmod +x gradlew
+          if [ "$RUNNER_OS" != "Windows" ]; then
+            chmod +x gradlew
+          fi
           ./gradlew createReleaseFolderForCi \
             --no-daemon --no-build-cache --console=plain --stacktrace
 
@@ -183,14 +216,28 @@ jobs:
           shopt -s nullglob
           files=(build/ci-release/binaries/*)
           test "${#files[@]}" -gt 0
-          gh release upload "$RELEASE_TAG" "${files[@]}"
+          checksum="SHA256SUMS-${{ matrix.os }}.txt"
+
+          (
+            cd build/ci-release/binaries
+            for file in *; do
+              if [ -f "$file" ]; then
+                if command -v sha256sum >/dev/null 2>&1; then
+                  sha256sum "$file"
+                else
+                  shasum -a 256 "$file"
+                fi
+              fi
+            done
+          ) > "$checksum"
+
+          gh release upload "$RELEASE_TAG" "${files[@]}" "$checksum"
 
   publish:
     needs: packages
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
-      RELEASE_TAG: ${{ inputs.release_tag }}
     steps:
       - name: Publish completed pre-release
         shell: bash

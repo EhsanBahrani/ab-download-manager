@@ -284,6 +284,7 @@ fun HomePage(component: HomeComponent) {
                 animateFloatAsState(if (isDragging) 0.2f else 1f).value
             )
         ) {
+            PlatformDownloadSync(component)
             if (!mergeTopBar) {
                 WithTitleBarDirection {
                     Spacer(Modifier.height(4.dp))

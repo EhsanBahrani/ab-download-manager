@@ -152,3 +152,13 @@ jobs:
             --no-build-cache \
             --console=plain \
             --stacktrace
+
+      - name: Compile platform applications
+        shell: bash
+        run: |
+          ./gradlew :desktop:app:compileKotlin \
+            :android:app:compileDebugKotlin \
+            --no-daemon \
+            --no-build-cache \
+            --console=plain \
+            --stacktrace

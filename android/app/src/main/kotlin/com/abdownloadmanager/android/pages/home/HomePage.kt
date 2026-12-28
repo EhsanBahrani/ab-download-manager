@@ -226,6 +226,7 @@ fun HomePage(component: HomeComponent) {
                         .background(myColors.background),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    PlatformDownloadSync(component)
                     DownloadList(
                         downloadList = downloadList,
                         selectionList = selectionList,

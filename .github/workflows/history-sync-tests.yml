@@ -143,3 +143,12 @@ jobs:
           assert totals["errors"] == 0
 
           PY
+
+      - name: Compile shared application
+        shell: bash
+        run: |
+          ./gradlew :shared:app:compileKotlinDesktop \
+            --no-daemon \
+            --no-build-cache \
+            --console=plain \
+            --stacktrace

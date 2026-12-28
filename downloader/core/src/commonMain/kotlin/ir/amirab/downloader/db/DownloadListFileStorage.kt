@@ -16,6 +16,9 @@ class DownloadListFileStorage(
     private val fileSaver: TransactionalFileSaver,
 ) : IDownloadListDb {
 
+    val syncStorageDirectory: File
+        get() = downloadListFolder.resolve("history")
+
     val historyService = HistoryService(
         directory = downloadListFolder.resolve("history"),
         deviceName = System.getProperty("os.name") ?: "Device",

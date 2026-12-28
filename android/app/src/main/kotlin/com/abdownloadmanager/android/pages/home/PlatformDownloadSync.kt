@@ -1,8 +1,9 @@
 package com.abdownloadmanager.android.pages.home
 
-import android.net.Uri
 import com.abdownloadmanager.resources.Res
 import ir.amirab.util.compose.asStringSource
+
+import android.net.Uri
 import com.abdownloadmanager.android.pages.directorypicker.rememberAndroidDirectoryPickerLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -62,39 +63,8 @@ fun PlatformDownloadSync(component: HomeComponent) {
         }
     }
 
-    var pendingFolder by remember {
-        mutableStateOf<CompletableDeferred<String?>?>(null)
-    }
-
-    val folderPicker = rememberAndroidDirectoryPickerLauncher(
-        title = Res.string.download_location.asStringSource(),
-        initialDirectory = null,
-    ) { directory ->
-        pendingFolder?.complete(directory)
-        pendingFolder = null
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            pendingFolder?.cancel()
-        }
-    }
-
     DownloadSyncPanel(
         service = component.downloadSyncService,
-        onChooseFolder = {
-            val result = CompletableDeferred<String?>()
-            pendingFolder = result
-
-            try {
-                folderPicker.launch()
-                result.await()
-            } finally {
-                if (pendingFolder === result) {
-                    pendingFolder = null
-                }
-            }
-        },
         onChooseFolder = {
             val result = CompletableDeferred<String?>()
             pendingFolder = result

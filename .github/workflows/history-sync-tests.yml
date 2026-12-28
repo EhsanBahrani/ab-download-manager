@@ -32,24 +32,68 @@ jobs:
           distribution: jetbrains
           java-version: '25'
 
-      - name: Check Android SDK
+      - name: Locate Android SDK manager
+        id: android
         shell: bash
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
-          command -v sdkmanager
-          sdkmanager --version
 
-      - name: Accept Android SDK licenses
+          SDKMANAGER=$(find "$ANDROID_HOME" \
+            -type f -name sdkmanager \
+            -print -quit 2>/dev/null || true)
+
+          if [ -n "$SDKMANAGER" ]; then
+            echo "Found: $SDKMANAGER"
+            dirname "$SDKMANAGER" >> "$GITHUB_PATH"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install missing command-line tools
+        if: steps.android.outputs.found != 'true'
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
+      - name: Configure Android SDK
         shell: bash
         run: |
-          set +o pipefail
-          yes | sdkmanager --licenses
+          SDKMANAGER=$(command -v sdkmanager || true)
 
-      - name: Install Android SDK
-        run: sdkmanager "platforms;android-37.1"
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER=$(find "$ANDROID_HOME" \
+              -type f -name sdkmanager \
+              -print -quit 2>/dev/null || true)
+          fi
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error::Android sdkmanager not found"
+            exit 1
+          fi
+
+          echo "Using: $SDKMANAGER"
+          "$SDKMANAGER" --version
+
+          set +o pipefail
+          yes | "$SDKMANAGER" --licenses
+          set -o pipefail
+
+          "$SDKMANAGER" --list_installed
+          "$SDKMANAGER" "platforms;android-37.1"
 
       - name: Enable Gradle wrapper
         run: chmod +x gradlew
+
+      - name: Check Gradle environment
+        run: ./gradlew --version
+
+      - name: Discover test tasks
+        run: |
+          ./gradlew :downloader:core:tasks --all \
+            --no-daemon \
+            --no-build-cache \
+            --console=plain
 
       - name: Run unit tests
         run: |

@@ -13,7 +13,7 @@ import com.abdownloadmanager.shared.ui.widget.ActionButton
 import com.abdownloadmanager.shared.util.DownloadSyncService
 import com.abdownloadmanager.shared.util.ResponsiveDialog
 import com.abdownloadmanager.shared.util.rememberResponsiveDialogState
-import com.abdownloadmanager.shared.util.ui.theme.myColors
+import com.abdownloadmanager.shared.util.ui.myColors
 import ir.amirab.downloader.history.TransferableDownload
 import ir.amirab.downloader.history.HistoryRecord
 import kotlinx.coroutines.CancellationException

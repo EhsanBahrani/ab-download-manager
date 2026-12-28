@@ -1,6 +1,8 @@
 package com.abdownloadmanager.desktop.pages.home
 
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import com.abdownloadmanager.desktop.ui.util.rememberMyDirectoryPickerLauncher
+import kotlinx.coroutines.CompletableDeferred
 import com.abdownloadmanager.shared.pages.home.DownloadSyncPanel
 import ir.amirab.downloader.history.HistoryCodec
 import kotlinx.coroutines.Dispatchers
@@ -34,8 +36,39 @@ private fun chooseSyncFile(
 
 @Composable
 fun PlatformDownloadSync(component: HomeComponent) {
+    var pendingFolder by remember {
+        mutableStateOf<CompletableDeferred<String?>?>(null)
+    }
+
+    val folderPicker = rememberMyDirectoryPickerLauncher(
+        title = "Download location",
+        attachToWindow = true,
+    ) { directory ->
+        pendingFolder?.complete(directory)
+        pendingFolder = null
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            pendingFolder?.cancel()
+        }
+    }
+
     DownloadSyncPanel(
         service = component.downloadSyncService,
+        onChooseFolder = {
+            val result = CompletableDeferred<String?>()
+            pendingFolder = result
+
+            try {
+                folderPicker.launch()
+                result.await()
+            } finally {
+                if (pendingFolder === result) {
+                    pendingFolder = null
+                }
+            }
+        },
         onImport = {
             val file = chooseSyncFile(false)
 

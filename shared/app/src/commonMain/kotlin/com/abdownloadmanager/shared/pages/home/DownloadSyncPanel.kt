@@ -24,6 +24,7 @@ fun DownloadSyncPanel(
     service: DownloadSyncService,
     onImport: suspend () -> String?,
     onExport: suspend (String, String) -> Unit,
+    onChooseFolder: suspend (String) -> String?,
 ) {
     val dialog = rememberResponsiveDialogState(false)
     val scope = rememberCoroutineScope()
@@ -280,6 +281,21 @@ fun DownloadSyncPanel(
                             color = myColors.onBackground
                         ),
                         modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    ActionButton(
+                        text = "Browse folders",
+                        enabled = !busy && !lanBusy,
+                        onClick = {
+                            execute {
+                                val chosen = onChooseFolder(folder)
+
+                                if (!chosen.isNullOrBlank()) {
+                                    folder = chosen
+                                    confirmDownload = false
+                                }
+                            }
+                        },
                     )
 
                     SyncText("Filename")

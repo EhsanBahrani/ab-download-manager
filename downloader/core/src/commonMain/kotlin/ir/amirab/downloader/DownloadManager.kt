@@ -2,6 +2,8 @@ package ir.amirab.downloader
 
 import arrow.core.Some
 import ir.amirab.downloader.db.IDownloadListDb
+import ir.amirab.downloader.db.DownloadListFileStorage
+import kotlinx.coroutines.CancellationException
 import ir.amirab.downloader.db.IDownloadPartListDb
 import ir.amirab.downloader.downloaditem.*
 import ir.amirab.downloader.downloaditem.contexts.DuplicateRemoval
@@ -47,6 +49,18 @@ class DownloadManager(
     //make ready to resume download
     suspend fun boot() {
         bootGuard.action {
+            try {
+                (dlListDb as? DownloadListFileStorage)
+                    ?.historyService
+                    ?.recordAll(dlListDb.getAll())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                System.err.println(
+                    "History initialization failed: ${e.javaClass.simpleName}"
+                )
+            }
+
             createJobForPendingDownloads()
         }
     }
